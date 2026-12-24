@@ -4,8 +4,8 @@
    ============================================================ */
 
 :root {
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: 'Manrope', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'Outfit', -apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'Segoe UI', sans-serif;
 
   /* Light Theme (Default) */
   --bg: #fafaf8;
@@ -141,7 +141,8 @@ html, body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 500;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -234,9 +235,9 @@ textarea:focus-visible {
 .brand-bar-accent { fill: var(--accent); }
 .brand-check { stroke: var(--accent); }
 .brand-name {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
 }
 
 .view-switcher {
@@ -251,8 +252,8 @@ textarea:focus-visible {
 
 .view-tab {
   padding: 5px 15px;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--text-secondary);
   border-radius: 7px;
   transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
@@ -281,8 +282,8 @@ textarea:focus-visible {
   border: 1px solid var(--border);
   background: var(--surface);
   font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--text-secondary);
   transition: border-color 0.15s ease, background 0.15s ease;
 }
@@ -573,11 +574,11 @@ kbd {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 13px;
+  height: 36px;
+  padding: 0 14px;
   border-radius: 8px;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 13.5px;
+  font-weight: 600;
   transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
   white-space: nowrap;
 }
@@ -621,9 +622,9 @@ kbd {
 }
 
 .btn-sm {
-  height: 30px;
-  padding: 0 10px;
-  font-size: 12.5px;
+  height: 32px;
+  padding: 0 11px;
+  font-size: 13px;
 }
 
 /* ==================== SHARED SECTION HEADER ==================== */
@@ -691,12 +692,13 @@ kbd {
 }
 .page-title {
   margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.025em;
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
 }
 .page-subtitle {
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -739,18 +741,18 @@ kbd {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 .strip-dow {
-  font-size: 10.5px;
-  font-weight: 500;
+  font-size: 11.5px;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-muted);
 }
 .strip-day.active .strip-dow {
-  color: color-mix(in srgb, var(--text-on-primary) 72%, transparent);
+  color: color-mix(in srgb, var(--text-on-primary) 78%, transparent);
 }
 .strip-num {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 16.5px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .strip-dots {
@@ -803,9 +805,37 @@ kbd {
   position: relative;
 }
 
+.time-label,
+.block-meta,
+.check-item-meta,
+.ring-center,
+.summary-hours,
+.card-count-badge,
+.today-ring-label,
+.week-col-stat,
+.gcal-time-opt,
+.time-display-btn,
+.duration-readout,
+.strip-num,
+.week-col-num,
+.kpi-value,
+.kpi-sub,
+.month-cell-num,
+.month-cell-pct,
+.month-cell-stat,
+.month-mini-pct,
+.month-mini-meta,
+.audit-row-meta,
+.week-tick-frac,
+.cat-row-stats,
+.page-subtitle {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
 .day-grid-inner {
   display: grid;
-  grid-template-columns: 60px minmax(0, 1fr);
+  grid-template-columns: 66px minmax(0, 1fr);
   position: relative;
   user-select: none;
 }
@@ -813,15 +843,16 @@ kbd {
 .time-axis {
   position: relative;
   height: calc(var(--hour-height) * 24);
-  border-right: 1px solid var(--border-subtle);
+  border-right: none;
 }
 
 .time-label {
   position: absolute;
-  right: 10px;
+  right: 12px;
   transform: translateY(-50%);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11.5px;
+  font-weight: 600;
   color: var(--text-muted);
   white-space: nowrap;
   pointer-events: none;
@@ -831,22 +862,31 @@ kbd {
   position: relative;
   height: calc(var(--hour-height) * 24);
   cursor: crosshair;
+  /* Whisper-soft alternating hour bands — zero harsh grid lines! */
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent var(--hour-height),
+    color-mix(in srgb, var(--text) 2.2%, transparent) var(--hour-height),
+    color-mix(in srgb, var(--text) 2.2%, transparent) calc(var(--hour-height) * 2)
+  );
+  border-radius: 0 12px 12px 0;
 }
 
-.hour-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  border-top: 1px solid var(--border-subtle);
-  pointer-events: none;
-}
+.hour-line,
 .half-hour-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  border-top: 1px dashed var(--border-subtle);
-  opacity: 0.65;
-  pointer-events: none;
+  display: none;
+}
+
+/* Week view keeps the exact same calm line-free bands */
+.week-day-col {
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent var(--week-hour-height),
+    color-mix(in srgb, var(--text) 2.2%, transparent) var(--week-hour-height),
+    color-mix(in srgb, var(--text) 2.2%, transparent) calc(var(--week-hour-height) * 2)
+  );
 }
 
 /* Live Current Time Line */
@@ -890,18 +930,19 @@ kbd {
 /* Time Block Card */
 .time-block {
   position: absolute;
-  border-radius: 9px;
-  padding: 6px 10px 6px 11px;
+  border-radius: 10px;
+  padding: 7px 11px 7px 12px;
   background: var(--block-bg, var(--cat-study-bg));
-  border: 1px solid color-mix(in srgb, var(--block-color, var(--cat-study)) 20%, transparent);
-  border-left: 3px solid var(--block-color, var(--cat-study));
+  border: 1px solid color-mix(in srgb, var(--block-color, var(--cat-study)) 18%, transparent);
+  border-left: 3.5px solid var(--block-color, var(--cat-study));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
   cursor: grab;
   z-index: 5;
   overflow: hidden;
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  transition: box-shadow 0.14s ease, opacity 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+  gap: 9px;
+  transition: box-shadow 0.14s ease, opacity 0.18s ease, background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
   touch-action: none;
 }
 .time-block:hover {
@@ -989,16 +1030,17 @@ kbd {
   gap: 1px;
 }
 .block-title {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 14.5px;
+  font-weight: 700;
   line-height: 1.25;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  letter-spacing: -0.01em;
 }
 .time-block.compact .block-title {
-  font-size: 12px;
+  font-size: 13px;
 }
 .time-block.completed .block-title {
   text-decoration: line-through;
@@ -1007,15 +1049,17 @@ kbd {
 
 .block-meta {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11.5px;
+  font-weight: 600;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  opacity: 0.88;
+  opacity: 0.92;
 }
 .block-note {
-  font-size: 11.5px;
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--text-muted);
   margin-top: 3px;
   display: -webkit-box;
@@ -1108,8 +1152,8 @@ kbd {
   align-items: center;
   justify-content: center;
   font-family: var(--font-mono);
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 16.5px;
+  font-weight: 700;
   color: var(--text);
 }
 
@@ -1120,18 +1164,20 @@ kbd {
   min-width: 0;
 }
 .summary-heading {
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
 }
 .summary-sub {
-  font-size: 12.5px;
+  font-size: 13.5px;
+  font-weight: 600;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 .summary-hours {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--text-muted);
 }
 
@@ -1142,8 +1188,8 @@ kbd {
   margin-bottom: 10px;
 }
 .card-section-title {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted);
@@ -1151,7 +1197,8 @@ kbd {
 }
 .card-count-badge {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--text-muted);
 }
 
@@ -1186,8 +1233,8 @@ kbd {
   gap: 1px;
 }
 .check-item-title {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 14.5px;
+  font-weight: 700;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -1199,7 +1246,8 @@ kbd {
 }
 .check-item-meta {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11.5px;
+  font-weight: 600;
   color: var(--text-muted);
   display: flex;
   align-items: center;
@@ -1232,8 +1280,9 @@ kbd {
   border: 1px solid var(--border-subtle);
   background: var(--bg);
   border-radius: 9px;
-  padding: 9px 11px;
-  font-size: 12.5px;
+  padding: 10px 12px;
+  font-size: 13.5px;
+  font-weight: 500;
   color: var(--text);
   line-height: 1.45;
   transition: border-color 0.14s ease, background 0.14s ease;
@@ -1319,14 +1368,14 @@ kbd {
   color: var(--text-muted);
 }
 .week-col-num {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 99px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15.5px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .week-col-header.is-today .week-col-num {
@@ -1369,17 +1418,17 @@ kbd {
 .week-time-axis {
   position: relative;
   height: calc(var(--week-hour-height) * 24);
-  border-right: 1px solid var(--border-subtle);
+  border-right: none;
 }
 .week-day-col {
   position: relative;
   height: calc(var(--week-hour-height) * 24);
-  border-right: 1px solid var(--border-subtle);
+  border-right: 1px solid color-mix(in srgb, var(--border-subtle) 65%, transparent);
   cursor: crosshair;
 }
 .week-day-col:last-child { border-right: none; }
 .week-day-col.is-today {
-  background: color-mix(in srgb, var(--accent) 2.6%, transparent);
+  background-color: color-mix(in srgb, var(--accent) 3.5%, transparent);
 }
 .week-day-col .time-block {
   padding: 3px 6px 3px 7px;
@@ -1393,10 +1442,12 @@ kbd {
   margin-top: 2px;
 }
 .week-day-col .block-title {
-  font-size: 11.5px;
+  font-size: 12.5px;
+  font-weight: 700;
 }
 .week-day-col .block-meta {
-  font-size: 9.5px;
+  font-size: 10.5px;
+  font-weight: 600;
 }
 
 /* ==================== PROGRESS & REPORTS VIEW ==================== */
@@ -1433,14 +1484,14 @@ kbd {
   padding: 16px 18px;
 }
 .kpi-label {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--text-muted);
   margin-bottom: 8px;
 }
 .kpi-value {
-  font-size: 26px;
-  font-weight: 600;
+  font-size: 30px;
+  font-weight: 800;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
@@ -1450,7 +1501,8 @@ kbd {
 }
 .kpi-sub {
   margin-top: 5px;
-  font-size: 12px;
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -1987,10 +2039,10 @@ kbd {
 .modal-title-input {
   width: 100%;
   border: none;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1.5px solid var(--border);
   background: transparent;
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: 700;
   letter-spacing: -0.02em;
   padding: 6px 0 10px;
   margin-bottom: 14px;
@@ -2549,16 +2601,17 @@ kbd {
     min-height: 360px;
   }
   .day-grid-inner {
-    grid-template-columns: 48px minmax(0, 1fr);
+    grid-template-columns: 56px minmax(0, 1fr);
   }
   .time-label {
-    font-size: 9.5px;
+    font-size: 10.5px;
+    font-weight: 600;
     right: 6px;
   }
-  .page-title { font-size: 18px; }
+  .page-title { font-size: 22px; font-weight: 800; }
   .week-strip { gap: 4px; }
-  .strip-day { padding: 6px 2px 5px; border-radius: 9px; }
-  .strip-num { font-size: 13px; }
+  .strip-day { padding: 7px 2px 6px; border-radius: 9px; }
+  .strip-num { font-size: 15px; font-weight: 700; }
   .tick-btn {
     width: 22px;
     height: 22px;
