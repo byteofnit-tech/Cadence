@@ -336,9 +336,23 @@ textarea:focus-visible {
   background: var(--danger);
   opacity: 1;
 }
-.sync-dot[data-status="unconfigured"],
-.sync-dot[data-status="signed-out"] {
+.sync-dot[data-status="unconfigured"] {
   opacity: 0;
+}
+.sync-dot[data-status="signed-out"] {
+  background: var(--warn);
+  opacity: 0.9;
+}
+.sync-paused-banner {
+  background: var(--warn-soft);
+  border-color: color-mix(in srgb, var(--warn) 30%, transparent);
+}
+.sync-paused-dot {
+  background: var(--warn);
+}
+.sync-paused-btn {
+  color: var(--warn);
+  font-weight: 700;
 }
 
 .sync-heading {

@@ -4,7 +4,7 @@
    Never caches Firebase API/Auth traffic.
    ============================================================ */
 
-const CACHE_NAME = 'cadence-shell-v11';
+const CACHE_NAME = 'cadence-shell-v12';
 const SHELL_FILES = [
   './',
   './index.html',

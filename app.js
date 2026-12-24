@@ -2525,17 +2525,31 @@
 
   function updateSyncUI(status, user, detail) {
     if (syncDot) syncDot.dataset.status = status;
+    const pending = window.CadenceSync?.getPendingCount?.() || 0;
     const statusMap = {
       unconfigured: 'Local only (click for iPhone sync setup)',
-      'signed-out': 'Cloud sync ready — click to sign in',
+      'signed-out': 'Signed out — click to sign in & sync',
       connecting: 'Connecting to cloud sync...',
       syncing: 'Syncing...',
       synced: `Synced with ${user?.email || 'cloud'}`,
-      offline: 'Offline — changes queued safely',
+      offline: `Offline — ${pending ? `${pending} day${pending === 1 ? '' : 's'} queued` : 'changes queued safely'}`,
       error: detail || 'Sync error — click for details',
     };
     const syncBtn = document.getElementById('syncBtn');
     if (syncBtn) syncBtn.title = statusMap[status] || 'Cloud sync';
+
+    // Show calm recovery banner ONLY if user previously signed in and got logged out
+    const pausedBanner = document.getElementById('syncPausedBanner');
+    const pausedText = document.getElementById('syncPausedText');
+    if (pausedBanner) {
+      const showPaused = status === 'signed-out' && window.CadenceSync?.wasSignedIn?.();
+      pausedBanner.hidden = !showPaused;
+      if (showPaused && pausedText) {
+        pausedText.textContent = pending > 0
+          ? `Signed out — ${pending} updated day${pending === 1 ? '' : 's'} saved locally. Sign back in to sync.`
+          : 'You are signed out — sign back in anytime to restore & sync your history.';
+      }
+    }
 
     const statusBadge = document.getElementById('syncStatusText');
     if (statusBadge) {
@@ -2560,12 +2574,14 @@
       updateSyncUI(sync.getStatus(), user);
     } else if (configured) {
       syncMode = 'signin';
+      const remembered = sync.getLastEmail ? sync.getLastEmail() : '';
+      if (remembered && !syncEmail.value) syncEmail.value = remembered;
       document.getElementById('syncAuthHeading').textContent = 'Sign in to sync';
       document.getElementById('syncSubmitBtn').textContent = 'Sign in';
       document.getElementById('syncModeToggleBtn').textContent = 'Need an account? Sign up';
       syncPassword.setAttribute('autocomplete', 'current-password');
       if (window.matchMedia('(pointer: fine)').matches) {
-        setTimeout(() => syncEmail.focus(), 30);
+        setTimeout(() => (syncEmail.value ? syncPassword : syncEmail).focus(), 30);
       }
     }
     syncModal.hidden = false;
@@ -2650,10 +2666,12 @@
     }
   });
 
+  document.getElementById('syncPausedSignInBtn').addEventListener('click', openSyncModal);
+  document.getElementById('syncExportBtn').addEventListener('click', exportJsonBackup);
   document.getElementById('syncSignOutBtn').addEventListener('click', async () => {
     await window.CadenceSync.signOut();
     closeSyncModal();
-    showToast('Signed out');
+    showToast('Signed out — data stays safe in cloud & locally');
   });
 
   // Update Escape key to also close sync modal

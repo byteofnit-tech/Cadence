@@ -122,6 +122,17 @@
         </div>
       </div>
 
+      <!-- Calm Recovery Banner (only shown if you were signed in before and got logged out) -->
+      <div class="demo-banner sync-paused-banner" id="syncPausedBanner" hidden>
+        <div class="demo-banner-text">
+          <span class="demo-dot sync-paused-dot"></span>
+          <span id="syncPausedText">You're signed out — your edits stay safe on this device until you sign back in.</span>
+        </div>
+        <div class="demo-banner-actions">
+          <button class="btn-link sync-paused-btn" id="syncPausedSignInBtn" type="button">Sign in</button>
+        </div>
+      </div>
+
       <!-- Day View -->
       <section class="view-section active" id="viewDay" aria-label="Day planner"></section>
 
@@ -317,6 +328,7 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-danger-ghost" id="syncSignOutBtn">Sign out</button>
           <div class="modal-footer-right">
+            <button type="button" class="btn btn-secondary" id="syncExportBtn">Backup JSON</button>
             <button type="button" class="btn btn-primary" id="syncDoneBtn">Done</button>
           </div>
         </div>

@@ -27,6 +27,33 @@
   const pendingTimers = new Map();
   let suppressNextSnapshot = false;
 
+  const DIRTY_DAYS_KEY = 'cadence_dirty_days';
+  const LAST_EMAIL_KEY = 'cadence_last_email';
+  const WAS_SIGNED_IN_KEY = 'cadence_was_signed_in';
+
+  function getDirtyDays() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(DIRTY_DAYS_KEY) || '[]');
+      return new Set(Array.isArray(arr) ? arr : []);
+    } catch { return new Set(); }
+  }
+  function saveDirtyDays(set) {
+    try { localStorage.setItem(DIRTY_DAYS_KEY, JSON.stringify(Array.from(set))); } catch {}
+  }
+  function markDayDirty(dateKey) {
+    if (!dateKey) return;
+    const set = getDirtyDays();
+    set.add(dateKey);
+    saveDirtyDays(set);
+  }
+  function clearDayDirty(dateKey) {
+    const set = getDirtyDays();
+    if (set.delete(dateKey)) saveDirtyDays(set);
+  }
+  function clearAllDirty() {
+    try { localStorage.removeItem(DIRTY_DAYS_KEY); } catch {}
+  }
+
   function setStatus(next, detail = '') {
     status = next;
     if (typeof callbacks.onStatusChange === 'function') {
@@ -76,6 +103,9 @@
       const app = appMod.initializeApp(cfg);
       auth = authMod.getAuth(app);
       try {
+        await authMod.setPersistence(auth, authMod.browserLocalPersistence);
+      } catch {}
+      try {
         db = fs.initializeFirestore(app, {
           localCache: fs.persistentLocalCache({
             tabManager: fs.persistentMultipleTabManager(),
@@ -87,7 +117,10 @@
       }
 
       window.addEventListener('online', () => {
-        if (currentUser) setStatus('synced');
+        if (currentUser) {
+          flushDirtyDays();
+          setStatus('synced');
+        }
       });
       window.addEventListener('offline', () => {
         if (currentUser) setStatus('offline');
@@ -103,11 +136,55 @@
           setStatus('signed-out');
           return;
         }
+        try {
+          localStorage.setItem(WAS_SIGNED_IN_KEY, '1');
+          if (currentUser.email) localStorage.setItem(LAST_EMAIL_KEY, currentUser.email);
+        } catch {}
         startListening(currentUser.uid);
       });
     } catch (err) {
       console.warn('Firebase sync init failed:', err);
       setStatus(navigator.onLine ? 'error' : 'offline', 'Could not load cloud sync');
+    }
+  }
+
+  async function flushDirtyDays() {
+    if (!currentUser || !db || !fs) return;
+    const dirty = getDirtyDays();
+    if (!dirty.size) return;
+    const st = callbacks.getState();
+    const grouped = groupByDay(st.blocks, st.notes);
+    const keys = Array.from(dirty);
+    try {
+      for (const batchKeys of chunkArray(keys, 400)) {
+        const batch = fs.writeBatch(db);
+        for (const dk of batchKeys) {
+          const ref = fs.doc(db, 'users', currentUser.uid, 'days', dk);
+          const payload = grouped.get(dk);
+          if (!payload || (payload.blocks.length === 0 && !payload.note)) {
+            batch.delete(ref);
+          } else {
+            batch.set(ref, {
+              blocks: payload.blocks.map(b => ({
+                id: b.id,
+                date: dk,
+                title: b.title,
+                startMin: b.startMin,
+                endMin: b.endMin,
+                category: b.category || 'study',
+                completed: Boolean(b.completed),
+                note: b.note || '',
+              })),
+              note: payload.note || '',
+              updatedAt: Date.now(),
+            });
+          }
+        }
+        await batch.commit();
+      }
+      clearAllDirty();
+    } catch (err) {
+      console.warn('Could not flush local edits:', err);
     }
   }
 
@@ -121,14 +198,20 @@
       async (snapshot) => {
         if (firstSnapshot) {
           firstSnapshot = false;
-          // If cloud is completely empty and device has real local data, upload it once!
+          const st = callbacks.getState();
+          // 1. If cloud is empty and device has real local data, upload everything once.
           if (snapshot.empty) {
-            const st = callbacks.getState();
             if (!st.hasSample && (st.blocks.length > 0 || Object.values(st.notes || {}).some(Boolean))) {
               await uploadAllDays(st.blocks, st.notes);
+              clearAllDirty();
               setStatus(navigator.onLine ? 'synced' : 'offline');
               return;
             }
+          } else if (getDirtyDays().size > 0 && !st.hasSample) {
+            // 2. If user made edits while logged out / offline, push those days FIRST
+            // so nothing is ever lost or overwritten when signing back in!
+            await flushDirtyDays();
+            return;
           }
         }
 
@@ -170,7 +253,13 @@
   }
 
   function saveDay(dateKey, blocksForDay, noteText) {
-    if (!currentUser || !db || !fs || !dateKey) return;
+    if (!dateKey) return;
+    // Always record dirty day first so edits made while signed out or offline
+    // are automatically uploaded the moment you sign back in!
+    if (!callbacks.getState().hasSample) {
+      markDayDirty(dateKey);
+    }
+    if (!currentUser || !db || !fs) return;
     if (pendingTimers.has(dateKey)) clearTimeout(pendingTimers.get(dateKey));
 
     setStatus(navigator.onLine ? 'syncing' : 'offline');
@@ -200,6 +289,7 @@
             updatedAt: Date.now(),
           });
         }
+        clearDayDirty(dateKey);
         setStatus(navigator.onLine ? 'synced' : 'offline');
       } catch (err) {
         suppressNextSnapshot = false;
@@ -287,6 +377,9 @@
     isConfigured: () => isConfigured,
     getUser: () => currentUser,
     getStatus: () => status,
+    getLastEmail: () => { try { return localStorage.getItem(LAST_EMAIL_KEY) || ''; } catch { return ''; } },
+    wasSignedIn: () => { try { return localStorage.getItem(WAS_SIGNED_IN_KEY) === '1'; } catch { return false; } },
+    getPendingCount: () => getDirtyDays().size,
     saveDay,
     uploadAllDays,
     replaceAllDays,
