@@ -135,6 +135,9 @@
 html, body {
   margin: 0;
   padding: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
@@ -142,7 +145,12 @@ html, body {
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overscroll-behavior-y: none;
+  overscroll-behavior: none;
+}
+
+body.modal-open {
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 button, input, textarea, select {
@@ -922,6 +930,23 @@ kbd {
   padding: 3px 8px 3px 9px;
   align-items: center;
   gap: 6px;
+}
+.time-block.overnight-start {
+  border-bottom-left-radius: 3px;
+  border-bottom-right-radius: 3px;
+  border-bottom-style: dashed;
+}
+.time-block.overnight-cont {
+  border-top-left-radius: 3px;
+  border-top-right-radius: 3px;
+  border-top-style: dashed;
+}
+.next-day-tag {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  opacity: 0.72;
+  margin-left: 2px;
 }
 
 /* Tick Checkbox inside blocks & lists */
@@ -1919,13 +1944,15 @@ kbd {
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: rgba(12, 12, 15, 0.36);
+  background: rgba(12, 12, 15, 0.38);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
+  overflow: hidden;
+  overscroll-behavior: contain;
   animation: fadeIn 0.14s ease;
 }
 
@@ -1979,10 +2006,197 @@ kbd {
 }
 
 .modal-row {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.date-quick-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.date-chip-btn {
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.date-chip-btn:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+.date-chip-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--text-on-primary);
+}
+.date-quick-wrap input[type="date"] {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+}
+
+.time-picker-row {
   display: grid;
-  grid-template-columns: 1.35fr 1fr 1fr;
-  gap: 10px;
-  margin-bottom: 10px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.time-slot-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.time-arrow {
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.time-stepper {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 30px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg);
+  height: 38px;
+  overflow: hidden;
+}
+.step-btn {
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.step-btn:hover,
+.step-btn:active {
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+.time-display-btn {
+  height: 100%;
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  border-left: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--border-subtle);
+  transition: background 0.12s ease, color 0.12s ease;
+  white-space: nowrap;
+}
+.time-display-btn:hover {
+  background: var(--surface-subtle);
+}
+.time-display-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+/* Google Calendar–style One-Tap Time List (zero AM/PM toggling, zero iOS popup!) */
+.inline-time-popover {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 11px;
+  padding: 6px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow-sm);
+  animation: fadeSlideDown 0.13s ease;
+}
+.itp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 6px;
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 4px;
+}
+.itp-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.itp-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  opacity: 0.8;
+}
+.gcal-time-list {
+  max-height: 212px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px;
+}
+.gcal-time-opt {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 11px;
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  text-align: left;
+  transition: background 0.1s ease, color 0.1s ease;
+  flex-shrink: 0;
+}
+.gcal-time-opt:hover,
+.gcal-time-opt:active {
+  background: var(--surface-subtle);
+}
+.gcal-time-opt.active {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+.gcal-opt-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.gcal-opt-next {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+}
+.gcal-time-opt.active .gcal-opt-next {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent-strong);
+}
+.gcal-opt-dur {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.gcal-time-opt.active .gcal-opt-dur {
+  color: var(--accent-strong);
+  font-weight: 500;
 }
 
 .field-group {
@@ -2276,6 +2490,27 @@ kbd {
 }
 
 @media (max-width: 680px) {
+  html, body {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  .app-shell {
+    height: 100%;
+    height: 100dvh;
+    width: 100%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .topbar {
+    position: relative;
+    flex-shrink: 0;
+    width: 100%;
+  }
   .topbar-inner {
     padding: 0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
     gap: 6px;
@@ -2286,6 +2521,13 @@ kbd {
   .icon-btn { width: 30px; height: 30px; }
   .view-tab { padding: 5px 10px; font-size: 12.5px; }
   .main-content {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
     padding: 12px max(12px, env(safe-area-inset-right)) calc(38px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   }
   .calendar-scroll,
@@ -2293,10 +2535,18 @@ kbd {
   .week-scroll-x,
   .heatmap-scroll {
     -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  .day-canvas,
+  .week-day-col {
+    touch-action: pan-y;
+  }
+  .time-block {
+    touch-action: pan-y;
   }
   .calendar-scroll {
-    max-height: 62vh;
-    min-height: 380px;
+    max-height: 58dvh;
+    min-height: 360px;
   }
   .day-grid-inner {
     grid-template-columns: 48px minmax(0, 1fr);
@@ -2333,21 +2583,33 @@ kbd {
   .month-cell-stat {
     font-size: 9px;
   }
+  .modal-backdrop {
+    align-items: flex-start;
+    padding: max(16px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom));
+  }
   .modal-card {
-    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
-    max-height: 92dvh;
+    padding: 16px 16px 16px;
+    max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
   }
-  .modal-row {
-    grid-template-columns: 1fr 1fr;
+  .time-stepper {
+    grid-template-columns: 28px minmax(0, 1fr) 28px;
   }
-  .field-date {
-    grid-column: span 2;
+  .time-display-btn {
+    font-size: 12px;
+  }
+  .gcal-time-list {
+    max-height: 224px;
+  }
+  .gcal-time-opt {
+    padding: 10px 12px;
+    font-size: 13.5px;
   }
   /* Prevent iOS Safari auto-zoom when tapping inputs */
   .modal-title-input,
   .field-group input[type="date"],
-  .field-group input[type="time"],
   .field-group input[type="email"],
   .field-group input[type="password"],
   .field-group textarea,

@@ -146,19 +146,46 @@
         <input type="text" class="modal-title-input" id="fieldTitle" placeholder="What are you working on?" required maxlength="80" />
 
         <div class="modal-row">
-          <label class="field-group field-date">
+          <div class="field-group field-date">
             <span class="field-label">Date</span>
-            <input type="date" id="fieldDate" required />
-          </label>
-          <label class="field-group field-time">
-            <span class="field-label">Start</span>
-            <input type="time" id="fieldStart" step="900" required />
-          </label>
-          <label class="field-group field-time">
-            <span class="field-label">End</span>
-            <input type="time" id="fieldEnd" step="900" required />
-          </label>
+            <div class="date-quick-wrap">
+              <button type="button" class="date-chip-btn" id="dateTodayBtn">Today</button>
+              <button type="button" class="date-chip-btn" id="dateTomorrowBtn">Tmrw</button>
+              <input type="date" id="fieldDate" required aria-label="Choose date" />
+            </div>
+          </div>
         </div>
+
+        <div class="time-picker-row">
+          <div class="time-slot-box">
+            <span class="field-label">Start</span>
+            <div class="time-stepper">
+              <button type="button" class="step-btn" data-step-target="start" data-step-delta="-15" aria-label="Start 15 minutes earlier">−</button>
+              <button type="button" class="time-display-btn" id="startTimeBtn" aria-expanded="false">9:00 AM</button>
+              <button type="button" class="step-btn" data-step-target="start" data-step-delta="15" aria-label="Start 15 minutes later">+</button>
+            </div>
+          </div>
+          <span class="time-arrow" aria-hidden="true">→</span>
+          <div class="time-slot-box">
+            <span class="field-label">End</span>
+            <div class="time-stepper">
+              <button type="button" class="step-btn" data-step-target="end" data-step-delta="-15" aria-label="End 15 minutes earlier">−</button>
+              <button type="button" class="time-display-btn" id="endTimeBtn" aria-expanded="false">10:00 AM</button>
+              <button type="button" class="step-btn" data-step-target="end" data-step-delta="15" aria-label="End 15 minutes later">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="inline-time-popover" id="inlineTimePopover" hidden>
+          <div class="itp-header">
+            <span class="itp-label" id="itpLabel">Pick start time</span>
+            <span class="itp-hint" id="itpHint">Tap once to select</span>
+          </div>
+          <div class="gcal-time-list" id="gcalTimeList" role="listbox" aria-label="Choose time"></div>
+        </div>
+
+        <input type="hidden" id="fieldStart" value="09:00" />
+        <input type="hidden" id="fieldEnd" value="10:00" />
 
         <div class="duration-row">
           <div class="quick-durations">

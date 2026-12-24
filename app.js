@@ -98,17 +98,22 @@
   }
 
   function formatRange(startMin, endMin) {
-    const sH = Math.floor(startMin / 60);
+    const isOvernight = endMin > DAY_MINUTES || endMin < startMin;
+    const normEnd = ((endMin % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
+    const sH = Math.floor(startMin / 60) % 24;
     const sM = startMin % 60;
-    const eH = Math.floor(endMin / 60);
-    const eM = endMin % 60;
+    const eH = Math.floor(normEnd / 60) % 24;
+    const eM = normEnd % 60;
     const sSuf = sH >= 12 ? 'PM' : 'AM';
     const eSuf = eH >= 12 ? 'PM' : 'AM';
     const s12 = sH % 12 || 12;
     const e12 = eH % 12 || 12;
     const sStr = sM ? `${s12}:${String(sM).padStart(2, '0')}` : `${s12}:00`;
     const eStr = eM ? `${e12}:${String(eM).padStart(2, '0')}` : `${e12}:00`;
-    return sSuf === eSuf ? `${sStr} – ${eStr} ${eSuf}` : `${sStr} ${sSuf} – ${eStr} ${eSuf}`;
+    const nextTag = isOvernight ? ' (+1)' : '';
+    return sSuf === eSuf && !isOvernight
+      ? `${sStr} – ${eStr} ${eSuf}`
+      : `${sStr} ${sSuf} – ${eStr} ${eSuf}${nextTag}`;
   }
 
   function formatDuration(mins) {
@@ -351,6 +356,33 @@
       .sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
   }
 
+  // Visual slices for calendar grid: supports overnight blocks spanning into next morning
+  // without duplicating them in state or analytics.
+  function visualSlicesForDate(dateKey) {
+    const slices = [];
+    const prevKey = addDays(dateKey, -1);
+    for (const b of state.blocks) {
+      if (b.date === prevKey && b.endMin > DAY_MINUTES) {
+        slices.push({
+          ...b,
+          visStart: 0,
+          visEnd: Math.min(DAY_MINUTES, b.endMin - DAY_MINUTES),
+          isOvernightStart: false,
+          isOvernightCont: true,
+        });
+      } else if (b.date === dateKey) {
+        slices.push({
+          ...b,
+          visStart: b.startMin,
+          visEnd: Math.min(DAY_MINUTES, b.endMin),
+          isOvernightStart: b.endMin > DAY_MINUTES,
+          isOvernightCont: false,
+        });
+      }
+    }
+    return slices.sort((a, b) => a.visStart - b.visStart || a.visEnd - b.visEnd);
+  }
+
   function dayStats(dateKey) {
     const list = blocksForDate(dateKey);
     const total = list.length;
@@ -462,7 +494,9 @@
   /* ==================== OVERLAP COLUMN LAYOUT ==================== */
   function layoutDayBlocks(blocks) {
     if (!blocks.length) return [];
-    const sorted = [...blocks].sort((a, b) => a.startMin - b.startMin || (b.endMin - b.startMin) - (a.endMin - a.startMin));
+    const startOf = b => (typeof b.visStart === 'number' ? b.visStart : b.startMin);
+    const endOf = b => (typeof b.visEnd === 'number' ? b.visEnd : b.endMin);
+    const sorted = [...blocks].sort((a, b) => startOf(a) - startOf(b) || (endOf(b) - startOf(b)) - (endOf(a) - startOf(a)));
     const positioned = [];
     let cluster = [];
     let clusterEnd = -1;
@@ -471,12 +505,12 @@
       if (!cluster.length) return;
       const colEnds = [];
       const items = cluster.map(b => {
-        let col = colEnds.findIndex(end => end <= b.startMin);
+        let col = colEnds.findIndex(end => end <= startOf(b));
         if (col === -1) {
           col = colEnds.length;
-          colEnds.push(b.endMin);
+          colEnds.push(endOf(b));
         } else {
-          colEnds[col] = b.endMin;
+          colEnds[col] = endOf(b);
         }
         return { block: b, col };
       });
@@ -488,11 +522,11 @@
     };
 
     for (const b of sorted) {
-      if (cluster.length && b.startMin >= clusterEnd) {
+      if (cluster.length && startOf(b) >= clusterEnd) {
         flushCluster();
       }
       cluster.push(b);
-      clusterEnd = Math.max(clusterEnd, b.endMin);
+      clusterEnd = Math.max(clusterEnd, endOf(b));
     }
     flushCluster();
     return positioned;
@@ -618,31 +652,35 @@
       nowHtml = `<div class="now-indicator" style="top:${(nowMin / 60) * HOUR_PX}px"></div>`;
     }
 
-    // Positioned blocks
-    const layout = layoutDayBlocks(st.blocks);
+    // Positioned blocks (includes overnight continuations from previous night)
+    const layout = layoutDayBlocks(visualSlicesForDate(dk));
     const blocksHtml = layout.map(({ block: b, col, totalCols }) => {
       const cat = CAT_MAP[b.category] || CAT_MAP.personal;
-      const top = (b.startMin / 60) * HOUR_PX + 1;
-      const height = Math.max(24, ((b.endMin - b.startMin) / 60) * HOUR_PX - 2);
+      const vStart = b.visStart;
+      const vEnd = b.visEnd;
+      const top = (vStart / 60) * HOUR_PX + 1;
+      const height = Math.max(24, ((vEnd - vStart) / 60) * HOUR_PX - 2);
       const compact = height < 44;
       const widthPct = 100 / totalCols;
       const leftStyle = `calc(${col * widthPct}% + 6px)`;
       const widthStyle = `calc(${widthPct}% - 12px)`;
       const dur = b.endMin - b.startMin;
+      const sliceCls = `${b.isOvernightStart ? 'overnight-start' : ''} ${b.isOvernightCont ? 'overnight-cont' : ''}`;
+      const titlePrefix = b.isOvernightCont ? '↳ ' : '';
 
       return `
-        <div class="time-block ${b.completed ? 'completed' : ''} ${compact ? 'compact' : ''}"
+        <div class="time-block ${b.completed ? 'completed' : ''} ${compact ? 'compact' : ''} ${sliceCls}"
              data-block-id="${b.id}"
              style="top:${top}px; height:${height}px; left:${leftStyle}; width:${widthStyle}; --block-color:${cat.color}; --block-bg:${cat.bg};">
           <button type="button" class="tick-btn ${b.completed ? 'checked' : ''}" data-tick-id="${b.id}" aria-label="${b.completed ? 'Mark incomplete' : 'Mark completed'}" title="${b.completed ? 'Undo completion' : 'Mark completed'}">
             ${CHECK_SVG}
           </button>
           <div class="block-body">
-            <div class="block-title">${escapeHtml(b.title)}</div>
+            <div class="block-title">${titlePrefix}${escapeHtml(b.title)}</div>
             ${!compact ? `<div class="block-meta">${formatRange(b.startMin, b.endMin)} · ${formatDuration(dur)}</div>` : ''}
             ${height >= 76 && b.note ? `<div class="block-note">${escapeHtml(b.note)}</div>` : ''}
           </div>
-          <div class="resize-handle" data-resize-id="${b.id}" title="Drag to resize"></div>
+          ${b.isOvernightStart || b.isOvernightCont ? '' : `<div class="resize-handle" data-resize-id="${b.id}" title="Drag to resize"></div>`}
         </div>
       `;
     }).join('');
@@ -857,26 +895,29 @@
 
     let dayColsHtml = '';
     weekKeys.forEach(wk => {
-      const st = dayStats(wk);
       const isT = wk === todayKey();
-      const layout = layoutDayBlocks(st.blocks);
+      const layout = layoutDayBlocks(visualSlicesForDate(wk));
       const blocksHtml = layout.map(({ block: b, col, totalCols }) => {
         const cat = CAT_MAP[b.category] || CAT_MAP.personal;
-        const top = (b.startMin / 60) * WEEK_HOUR_PX + 1;
-        const height = Math.max(22, ((b.endMin - b.startMin) / 60) * WEEK_HOUR_PX - 2);
+        const vStart = b.visStart;
+        const vEnd = b.visEnd;
+        const top = (vStart / 60) * WEEK_HOUR_PX + 1;
+        const height = Math.max(22, ((vEnd - vStart) / 60) * WEEK_HOUR_PX - 2);
         const widthPct = 100 / totalCols;
+        const sliceCls = `${b.isOvernightStart ? 'overnight-start' : ''} ${b.isOvernightCont ? 'overnight-cont' : ''}`;
+        const titlePrefix = b.isOvernightCont ? '↳ ' : '';
         return `
-          <div class="time-block ${b.completed ? 'completed' : ''} ${height < 38 ? 'compact' : ''}"
+          <div class="time-block ${b.completed ? 'completed' : ''} ${height < 38 ? 'compact' : ''} ${sliceCls}"
                data-block-id="${b.id}"
                style="top:${top}px; height:${height}px; left:calc(${col * widthPct}% + 3px); width:calc(${widthPct}% - 6px); --block-color:${cat.color}; --block-bg:${cat.bg};">
             <button type="button" class="tick-btn ${b.completed ? 'checked' : ''}" data-tick-id="${b.id}" aria-label="${b.completed ? 'Mark incomplete' : 'Mark completed'}">
               ${CHECK_SVG}
             </button>
             <div class="block-body">
-              <div class="block-title">${escapeHtml(b.title)}</div>
-              ${height >= 40 ? `<div class="block-meta">${formatTimeShort(b.startMin, true)}–${formatTimeShort(b.endMin, true)}</div>` : ''}
+              <div class="block-title">${titlePrefix}${escapeHtml(b.title)}</div>
+              ${height >= 40 ? `<div class="block-meta">${formatTimeShort(b.startMin, true)}–${formatTimeShort(b.endMin, true)}${b.isOvernightStart ? ' +1' : ''}</div>` : ''}
             </div>
-            <div class="resize-handle" data-resize-id="${b.id}"></div>
+            ${b.isOvernightStart || b.isOvernightCont ? '' : `<div class="resize-handle" data-resize-id="${b.id}"></div>`}
           </div>
         `;
       }).join('');
@@ -933,9 +974,10 @@
   /* ==================== INTERACTIVE DRAG / CREATE / RESIZE ==================== */
   function attachTimeGridInteractions(canvas, hourPx, isWeek) {
     canvas.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
       if (e.target.closest('.tick-btn')) return; // let click handler toggle tick cleanly
 
+      const isTouch = e.pointerType === 'touch';
       const resizeEl = e.target.closest('.resize-handle');
       const blockEl = e.target.closest('.time-block');
       const canvasRect = canvas.getBoundingClientRect();
@@ -943,7 +985,44 @@
       const startX = e.clientX;
       const startOffsetY = e.clientY - canvasRect.top;
 
-      // Case 1: Resize existing block bottom edge
+      // On touchscreens (iPhone/Android): never hijack vertical scrolling!
+      // Open New/Edit block only on a clean tap (< 10px movement).
+      if (isTouch) {
+        const dateKey = canvas.dataset.date;
+        const blockId = blockEl ? blockEl.dataset.blockId : null;
+        const anchorMin = clamp(Math.floor(((startOffsetY / hourPx) * 60) / 30) * 30, 0, DAY_MINUTES - 30);
+        let cancelled = false;
+
+        const onMove = (ev) => {
+          if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 10) {
+            cancelled = true;
+          }
+        };
+        const onCancel = () => {
+          cancelled = true;
+          cleanup();
+        };
+        const onUp = () => {
+          cleanup();
+          if (cancelled) return;
+          if (blockId) {
+            openEditModal(blockId);
+          } else {
+            openCreateModal({ date: dateKey, startMin: anchorMin, endMin: Math.min(DAY_MINUTES, anchorMin + 60) });
+          }
+        };
+        const cleanup = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onCancel);
+        };
+        window.addEventListener('pointermove', onMove, { passive: true });
+        window.addEventListener('pointerup', onUp, { passive: true });
+        window.addEventListener('pointercancel', onCancel, { passive: true });
+        return;
+      }
+
+      // Case 1: Resize existing block bottom edge (mouse/pen)
       if (resizeEl && blockEl) {
         e.preventDefault();
         e.stopPropagation();
@@ -1581,12 +1660,139 @@
     `).join('');
   }
 
+  let activeTimeTarget = null; // 'start' | 'end' | null
+  const startTimeBtn = document.getElementById('startTimeBtn');
+  const endTimeBtn = document.getElementById('endTimeBtn');
+  const inlineTimePopover = document.getElementById('inlineTimePopover');
+  const itpLabel = document.getElementById('itpLabel');
+  const itpHint = document.getElementById('itpHint');
+  const gcalTimeList = document.getElementById('gcalTimeList');
+  const dateTodayBtn = document.getElementById('dateTodayBtn');
+  const dateTomorrowBtn = document.getElementById('dateTomorrowBtn');
+
+  function syncBodyModalLock() {
+    const anyOpen = !blockModal.hidden || !confirmModal.hidden || !document.getElementById('syncModal').hidden;
+    document.body.classList.toggle('modal-open', anyOpen);
+  }
+
+  function syncDateQuickChips() {
+    const tKey = todayKey();
+    const tmKey = addDays(tKey, 1);
+    dateTodayBtn.classList.toggle('active', fieldDate.value === tKey);
+    dateTomorrowBtn.classList.toggle('active', fieldDate.value === tmKey);
+  }
+
+  function renderInlineTimePopover() {
+    if (!activeTimeTarget) {
+      inlineTimePopover.hidden = true;
+      startTimeBtn.classList.remove('active');
+      endTimeBtn.classList.remove('active');
+      startTimeBtn.setAttribute('aria-expanded', 'false');
+      endTimeBtn.setAttribute('aria-expanded', 'false');
+      return;
+    }
+
+    const startMins = timeInputToMinutes(fieldStart.value);
+    const rawEndMins = timeInputToMinutes(fieldEnd.value);
+    const effEndMins = getEffectiveEndMin(startMins, rawEndMins);
+
+    if (activeTimeTarget === 'start') {
+      itpLabel.textContent = 'Start time';
+      itpHint.textContent = 'Tap once to pick';
+
+      const opts = [];
+      const seen = new Set();
+      for (let m = 0; m < DAY_MINUTES; m += 30) {
+        opts.push(m);
+        seen.add(m);
+      }
+      if (!seen.has(startMins)) {
+        opts.push(startMins);
+        opts.sort((a, b) => a - b);
+      }
+
+      gcalTimeList.innerHTML = opts.map(m => `
+        <button type="button" class="gcal-time-opt ${m === startMins ? 'active' : ''}" role="option" aria-selected="${m === startMins}" data-pick-start="${m}">
+          <span class="gcal-opt-left">${formatTimeShort(m)}</span>
+          <span class="gcal-opt-dur">${m === startMins ? 'Selected' : ''}</span>
+        </button>
+      `).join('');
+    } else {
+      itpLabel.textContent = 'End time';
+      itpHint.textContent = `After ${formatTimeShort(startMins)}`;
+
+      // Google Calendar–style list: strictly after Start, first 2h in 15m steps, then 30m steps up to 24h!
+      const durations = [];
+      for (let d = 15; d <= 120; d += 15) durations.push(d);
+      for (let d = 150; d <= DAY_MINUTES - 30; d += 30) durations.push(d);
+
+      const curDur = effEndMins - startMins;
+      if (curDur > 0 && !durations.includes(curDur)) {
+        durations.push(curDur);
+        durations.sort((a, b) => a - b);
+      }
+
+      gcalTimeList.innerHTML = durations.map(d => {
+        const endAbs = startMins + d;
+        const isNextDay = endAbs >= DAY_MINUTES;
+        const clockLabel = formatTimeShort(endAbs % DAY_MINUTES);
+        const isActive = d === curDur;
+        return `
+          <button type="button" class="gcal-time-opt ${isActive ? 'active' : ''}" role="option" aria-selected="${isActive}" data-pick-dur="${d}">
+            <span class="gcal-opt-left">
+              <span>${clockLabel}</span>
+              ${isNextDay ? '<span class="gcal-opt-next">+1 day</span>' : ''}
+            </span>
+            <span class="gcal-opt-dur">${formatDuration(d)}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    startTimeBtn.classList.toggle('active', activeTimeTarget === 'start');
+    endTimeBtn.classList.toggle('active', activeTimeTarget === 'end');
+    startTimeBtn.setAttribute('aria-expanded', String(activeTimeTarget === 'start'));
+    endTimeBtn.setAttribute('aria-expanded', String(activeTimeTarget === 'end'));
+    inlineTimePopover.hidden = false;
+
+    // Auto-scroll active item cleanly into view (center)
+    requestAnimationFrame(() => {
+      const activeEl = gcalTimeList.querySelector('.gcal-time-opt.active');
+      if (activeEl) {
+        gcalTimeList.scrollTop = Math.max(0, activeEl.offsetTop - gcalTimeList.clientHeight / 2 + activeEl.offsetHeight / 2);
+      } else {
+        gcalTimeList.scrollTop = 0;
+      }
+    });
+  }
+
+  function getEffectiveEndMin(s, rawE) {
+    if (rawE < s) return rawE + DAY_MINUTES;
+    return rawE;
+  }
+
   function syncDurationUI() {
     const s = timeInputToMinutes(fieldStart.value);
-    const e = timeInputToMinutes(fieldEnd.value);
-    const dur = e - s;
-    durationReadout.textContent = dur > 0 ? formatDuration(dur) : 'Invalid range';
-    durationReadout.style.color = dur > 0 ? 'var(--accent-strong)' : 'var(--danger)';
+    const rawE = timeInputToMinutes(fieldEnd.value);
+    const isOvernight = rawE < s;
+    const effE = getEffectiveEndMin(s, rawE);
+    const dur = effE - s;
+
+    startTimeBtn.textContent = formatTimeShort(s);
+    endTimeBtn.innerHTML = isOvernight
+      ? `${formatTimeShort(rawE)}<span class="next-day-tag">+1</span>`
+      : formatTimeShort(rawE);
+
+    if (dur === 0) {
+      durationReadout.textContent = 'Same time';
+      durationReadout.style.color = 'var(--danger)';
+    } else if (isOvernight) {
+      durationReadout.textContent = `${formatDuration(dur)} · next day`;
+      durationReadout.style.color = 'var(--accent-strong)';
+    } else {
+      durationReadout.textContent = formatDuration(dur);
+      durationReadout.style.color = 'var(--accent-strong)';
+    }
     document.querySelectorAll('.pill-btn[data-dur]').forEach(btn => {
       btn.classList.toggle('active', Number(btn.dataset.dur) === dur);
     });
@@ -1617,6 +1823,7 @@
     fieldNote.value = '';
     ui.modalCategory = 'study';
     ui.modalCompleted = false;
+    activeTimeTarget = null;
 
     modalDeleteBtn.hidden = true;
     modalDuplicateBtn.hidden = true;
@@ -1624,9 +1831,14 @@
     formError.hidden = true;
 
     renderCategoryPicker();
+    syncDateQuickChips();
     syncDurationUI();
+    renderInlineTimePopover();
     blockModal.hidden = false;
-    setTimeout(() => fieldTitle.focus(), 30);
+    syncBodyModalLock();
+    if (window.matchMedia('(pointer: fine)').matches) {
+      setTimeout(() => fieldTitle.focus(), 30);
+    }
   }
 
   function openEditModal(id) {
@@ -1639,10 +1851,11 @@
     fieldTitle.value = block.title;
     fieldDate.value = block.date;
     fieldStart.value = minutesToTimeInput(block.startMin);
-    fieldEnd.value = minutesToTimeInput(block.endMin);
+    fieldEnd.value = minutesToTimeInput(block.endMin % DAY_MINUTES);
     fieldNote.value = block.note || '';
     ui.modalCategory = block.category || 'study';
     ui.modalCompleted = !!block.completed;
+    activeTimeTarget = null;
 
     modalDeleteBtn.hidden = false;
     modalDuplicateBtn.hidden = false;
@@ -1650,15 +1863,23 @@
     formError.hidden = true;
 
     renderCategoryPicker();
+    syncDateQuickChips();
     syncDurationUI();
+    renderInlineTimePopover();
     syncCompleteToggleUI();
     blockModal.hidden = false;
-    setTimeout(() => fieldTitle.focus(), 30);
+    syncBodyModalLock();
+    if (window.matchMedia('(pointer: fine)').matches) {
+      setTimeout(() => fieldTitle.focus(), 30);
+    }
   }
 
   function closeModal() {
     blockModal.hidden = true;
+    activeTimeTarget = null;
     ui.editingBlockId = null;
+    renderInlineTimePopover();
+    syncBodyModalLock();
   }
 
   blockForm.addEventListener('submit', (e) => {
@@ -1666,7 +1887,8 @@
     const title = fieldTitle.value.trim();
     const date = fieldDate.value;
     const startMin = timeInputToMinutes(fieldStart.value);
-    const endMin = timeInputToMinutes(fieldEnd.value);
+    const rawEndMin = timeInputToMinutes(fieldEnd.value);
+    const endMin = getEffectiveEndMin(startMin, rawEndMin);
     const note = fieldNote.value.trim();
 
     if (!title) {
@@ -1675,8 +1897,8 @@
       fieldTitle.focus();
       return;
     }
-    if (!date || endMin <= startMin) {
-      formError.textContent = 'End time must be after start time.';
+    if (!date || endMin === startMin) {
+      formError.textContent = 'End time must be different from start time.';
       formError.hidden = false;
       return;
     }
@@ -1730,13 +1952,75 @@
     btn.addEventListener('click', () => {
       const start = timeInputToMinutes(fieldStart.value);
       const dur = Number(btn.dataset.dur);
-      fieldEnd.value = minutesToTimeInput(Math.min(DAY_MINUTES - 1, start + dur));
+      fieldEnd.value = minutesToTimeInput((start + dur) % DAY_MINUTES);
       syncDurationUI();
+      if (activeTimeTarget) renderInlineTimePopover();
     });
   });
 
-  fieldStart.addEventListener('change', syncDurationUI);
-  fieldEnd.addEventListener('change', syncDurationUI);
+  dateTodayBtn.addEventListener('click', () => {
+    fieldDate.value = todayKey();
+    syncDateQuickChips();
+  });
+  dateTomorrowBtn.addEventListener('click', () => {
+    fieldDate.value = addDays(todayKey(), 1);
+    syncDateQuickChips();
+  });
+  fieldDate.addEventListener('change', syncDateQuickChips);
+
+  startTimeBtn.addEventListener('click', () => {
+    activeTimeTarget = activeTimeTarget === 'start' ? null : 'start';
+    renderInlineTimePopover();
+  });
+  endTimeBtn.addEventListener('click', () => {
+    activeTimeTarget = activeTimeTarget === 'end' ? null : 'end';
+    renderInlineTimePopover();
+  });
+
+  document.querySelectorAll('.step-btn[data-step-target]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.stepTarget;
+      const delta = Number(btn.dataset.stepDelta);
+      if (target === 'start') {
+        const curStart = timeInputToMinutes(fieldStart.value);
+        const curDur = Math.max(15, getEffectiveEndMin(curStart, timeInputToMinutes(fieldEnd.value)) - curStart);
+        const nextStart = (curStart + delta + DAY_MINUTES) % DAY_MINUTES;
+        fieldStart.value = minutesToTimeInput(nextStart);
+        fieldEnd.value = minutesToTimeInput((nextStart + curDur) % DAY_MINUTES);
+      } else {
+        const curEnd = timeInputToMinutes(fieldEnd.value);
+        fieldEnd.value = minutesToTimeInput((curEnd + delta + DAY_MINUTES) % DAY_MINUTES);
+      }
+      syncDurationUI();
+      if (activeTimeTarget) renderInlineTimePopover();
+    });
+  });
+
+  gcalTimeList.addEventListener('click', (e) => {
+    const startOpt = e.target.closest('[data-pick-start]');
+    if (startOpt) {
+      const oldStart = timeInputToMinutes(fieldStart.value);
+      const oldDur = Math.max(15, getEffectiveEndMin(oldStart, timeInputToMinutes(fieldEnd.value)) - oldStart);
+      const nextStart = Number(startOpt.dataset.pickStart);
+      fieldStart.value = minutesToTimeInput(nextStart);
+      // Keep the same duration automatically — just like Google Calendar!
+      fieldEnd.value = minutesToTimeInput((nextStart + oldDur) % DAY_MINUTES);
+      activeTimeTarget = null;
+      syncDurationUI();
+      renderInlineTimePopover();
+      return;
+    }
+
+    const endOpt = e.target.closest('[data-pick-dur]');
+    if (endOpt) {
+      const startMins = timeInputToMinutes(fieldStart.value);
+      const dur = Number(endOpt.dataset.pickDur);
+      fieldEnd.value = minutesToTimeInput((startMins + dur) % DAY_MINUTES);
+      activeTimeTarget = null;
+      syncDurationUI();
+      renderInlineTimePopover();
+    }
+  });
 
   fieldCompleteBtn.addEventListener('click', () => {
     ui.modalCompleted = !ui.modalCompleted;
@@ -1790,21 +2074,25 @@
     document.getElementById('confirmOkBtn').textContent = okLabel;
     ui.confirmCallback = cb;
     confirmModal.hidden = false;
+    syncBodyModalLock();
   }
   document.getElementById('confirmCancelBtn').addEventListener('click', () => {
     confirmModal.hidden = true;
     ui.confirmCallback = null;
+    syncBodyModalLock();
   });
   document.getElementById('confirmOkBtn').addEventListener('click', () => {
     const fn = ui.confirmCallback;
     confirmModal.hidden = true;
     ui.confirmCallback = null;
+    syncBodyModalLock();
     if (fn) fn();
   });
   confirmModal.addEventListener('click', (e) => {
     if (e.target === confirmModal) {
       confirmModal.hidden = true;
       ui.confirmCallback = null;
+      syncBodyModalLock();
     }
   });
 
@@ -2276,13 +2564,17 @@
       document.getElementById('syncSubmitBtn').textContent = 'Sign in';
       document.getElementById('syncModeToggleBtn').textContent = 'Need an account? Sign up';
       syncPassword.setAttribute('autocomplete', 'current-password');
-      setTimeout(() => syncEmail.focus(), 30);
+      if (window.matchMedia('(pointer: fine)').matches) {
+        setTimeout(() => syncEmail.focus(), 30);
+      }
     }
     syncModal.hidden = false;
+    syncBodyModalLock();
   }
 
   function closeSyncModal() {
     syncModal.hidden = true;
+    syncBodyModalLock();
   }
 
   document.getElementById('syncBtn').addEventListener('click', openSyncModal);
