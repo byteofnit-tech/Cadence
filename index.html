@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Cadence" />
+  <meta name="theme-color" content="#fafaf8" id="themeColorMeta" />
+  <title>Cadence — Minimal Day Planner &amp; Progress Tracker</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2318181B'/%3E%3Crect x='7' y='8' width='18' height='4' rx='2' fill='%2352525B'/%3E%3Crect x='7' y='15' width='11' height='4' rx='2' fill='%2310B981'/%3E%3Crect x='7' y='22' width='14' height='4' rx='2' fill='%2352525B'/%3E%3Cpath d='M21 15.5l2 2 4-4' stroke='%2310B981' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Minimal Unified Top Header -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <button class="brand" id="brandBtn" type="button" title="Go to Today">
+          <svg class="brand-mark" viewBox="0 0 28 28" width="24" height="24" aria-hidden="true">
+            <rect width="28" height="28" rx="7" fill="currentColor" class="brand-bg" />
+            <rect x="6" y="7" width="16" height="3" rx="1.5" class="brand-bar-muted" />
+            <rect x="6" y="12.5" width="9.5" height="3" rx="1.5" class="brand-bar-accent" />
+            <path d="M18.2 14l1.6 1.6 3.2-3.4" class="brand-check" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            <rect x="6" y="18" width="12.5" height="3" rx="1.5" class="brand-bar-muted" />
+          </svg>
+          <span class="brand-name">Cadence</span>
+        </button>
+
+        <nav class="view-switcher" role="tablist" aria-label="Primary view">
+          <button class="view-tab active" data-view="day" role="tab" aria-selected="true" type="button">Day</button>
+          <button class="view-tab" data-view="week" role="tab" aria-selected="false" type="button">Week</button>
+          <button class="view-tab" data-view="progress" role="tab" aria-selected="false" type="button">Progress</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button class="today-ring-btn" id="todayBadgeBtn" type="button" title="Today's completion — click to open Today">
+            <svg class="mini-ring" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" class="mini-ring-track" />
+              <circle cx="12" cy="12" r="9" class="mini-ring-fill" id="headerRingFill" stroke-dasharray="56.55" stroke-dashoffset="56.55" />
+            </svg>
+            <span class="today-ring-label" id="headerRingLabel">0/0</span>
+          </button>
+
+          <button class="icon-btn sync-icon-btn" id="syncBtn" type="button" title="Cloud sync (iPhone &amp; laptop)" aria-label="Cloud sync">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+            </svg>
+            <span class="sync-dot" id="syncDot" data-status="unconfigured"></span>
+          </button>
+
+          <button class="icon-btn" id="themeToggleBtn" type="button" title="Toggle light / dark theme" aria-label="Toggle theme">
+            <svg class="icon icon-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+            <svg class="icon icon-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </button>
+
+          <div class="menu-wrap">
+            <button class="icon-btn" id="menuBtn" type="button" title="Data &amp; options" aria-haspopup="menu" aria-expanded="false" aria-label="Data and options">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="1" />
+                <circle cx="19" cy="12" r="1" />
+                <circle cx="5" cy="12" r="1" />
+              </svg>
+            </button>
+            <div class="dropdown-menu" id="dropdownMenu" role="menu" hidden>
+              <button class="menu-item" id="menuCopyYesterday" role="menuitem" type="button">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span>Copy yesterday to current day</span>
+              </button>
+              <div class="menu-divider"></div>
+              <button class="menu-item" id="menuExport" role="menuitem" type="button">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Export backup (JSON)</span>
+              </button>
+              <button class="menu-item" id="menuImport" role="menuitem" type="button">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span>Import backup (JSON)</span>
+              </button>
+              <input type="file" id="importFileInput" accept="application/json,.json" hidden />
+              <div class="menu-divider"></div>
+              <button class="menu-item" id="menuLoadSample" role="menuitem" type="button">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                <span>Load sample semester data</span>
+              </button>
+              <button class="menu-item menu-item-danger" id="menuClearAll" role="menuitem" type="button">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                <span>Start fresh (clear all data)</span>
+              </button>
+              <div class="menu-divider"></div>
+              <div class="menu-hint">
+                <span>Shortcuts:</span>
+                <kbd>N</kbd> New &middot; <kbd>T</kbd> Today &middot; <kbd>←</kbd><kbd>→</kbd> Step
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Dynamic Workspace -->
+    <main class="main-content" id="mainContent">
+      <!-- Subtle optional demo notice bar -->
+      <div class="demo-banner" id="demoBanner" hidden>
+        <div class="demo-banner-text">
+          <span class="demo-dot"></span>
+          <span>Previewing sample 4th-semester history so you can explore the heatmap &amp; reports right away.</span>
+        </div>
+        <div class="demo-banner-actions">
+          <button class="btn-link" id="demoStartFreshBtn" type="button">Start fresh</button>
+          <button class="btn-link btn-link-muted" id="demoDismissBtn" type="button">Dismiss</button>
+        </div>
+      </div>
+
+      <!-- Day View -->
+      <section class="view-section active" id="viewDay" aria-label="Day planner"></section>
+
+      <!-- Week View -->
+      <section class="view-section" id="viewWeek" aria-label="Week planner" hidden></section>
+
+      <!-- Progress & Reports View -->
+      <section class="view-section" id="viewProgress" aria-label="Progress and reports" hidden></section>
+    </main>
+  </div>
+
+  <!-- Minimal Block Create / Edit Modal -->
+  <div class="modal-backdrop" id="blockModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitleText">
+      <div class="modal-header">
+        <span class="modal-eyebrow" id="modalTitleText">New time block</span>
+        <button class="icon-btn icon-btn-sm" id="modalCloseBtn" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="blockForm" autocomplete="off">
+        <input type="text" class="modal-title-input" id="fieldTitle" placeholder="What are you working on?" required maxlength="80" />
+
+        <div class="modal-row">
+          <label class="field-group field-date">
+            <span class="field-label">Date</span>
+            <input type="date" id="fieldDate" required />
+          </label>
+          <label class="field-group field-time">
+            <span class="field-label">Start</span>
+            <input type="time" id="fieldStart" step="900" required />
+          </label>
+          <label class="field-group field-time">
+            <span class="field-label">End</span>
+            <input type="time" id="fieldEnd" step="900" required />
+          </label>
+        </div>
+
+        <div class="duration-row">
+          <div class="quick-durations">
+            <button type="button" class="pill-btn" data-dur="30">30m</button>
+            <button type="button" class="pill-btn" data-dur="60">1h</button>
+            <button type="button" class="pill-btn" data-dur="90">1.5h</button>
+            <button type="button" class="pill-btn" data-dur="120">2h</button>
+            <button type="button" class="pill-btn" data-dur="180">3h</button>
+          </div>
+          <span class="duration-readout" id="durationReadout">1h</span>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">Category</span>
+          <div class="category-picker" id="categoryPicker"></div>
+        </div>
+
+        <label class="field-group">
+          <span class="field-label">Note <span class="field-optional">(optional)</span></span>
+          <textarea id="fieldNote" rows="2" placeholder="Goals, chapters, or quick links..." maxlength="240"></textarea>
+        </label>
+
+        <div class="modal-complete-row" id="modalCompleteRow" hidden>
+          <button type="button" class="complete-toggle-btn" id="fieldCompleteBtn">
+            <span class="tick-circle" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 8.5 6.5 12 13 4.5"/></svg>
+            </span>
+            <span id="fieldCompleteLabel">Mark as completed</span>
+          </button>
+        </div>
+
+        <div class="form-error" id="formError" hidden></div>
+
+        <div class="modal-footer">
+          <div class="modal-footer-left">
+            <button type="button" class="btn btn-danger-ghost" id="modalDeleteBtn" hidden>Delete</button>
+            <button type="button" class="btn btn-ghost" id="modalDuplicateBtn" title="Copy this block to the next day" hidden>Copy to next day</button>
+          </div>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-ghost" id="modalCancelBtn">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="modalSaveBtn">Save block</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirmation Dialog (Minimal) -->
+  <div class="modal-backdrop" id="confirmModal" hidden>
+    <div class="modal-card modal-card-sm" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <h3 class="confirm-title" id="confirmTitle">Clear all data?</h3>
+      <p class="confirm-text" id="confirmText">This removes all planned blocks and notes stored in this browser.</p>
+      <div class="modal-footer">
+        <div></div>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-ghost" id="confirmCancelBtn">Cancel</button>
+          <button type="button" class="btn btn-danger" id="confirmOkBtn">Clear data</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cloud Sync / iPhone Setup Modal -->
+  <div class="modal-backdrop" id="syncModal" hidden>
+    <div class="modal-card modal-card-sm" role="dialog" aria-modal="true" aria-labelledby="syncModalTitle">
+      <div class="modal-header">
+        <span class="modal-eyebrow" id="syncModalTitle">Cloud sync</span>
+        <button class="icon-btn icon-btn-sm" id="syncCloseBtn" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <!-- Unconfigured (Local-Only) Info View -->
+      <div id="syncUnconfiguredPane" hidden>
+        <h3 class="sync-heading">Ready for iPhone &amp; free cloud sync</h3>
+        <p class="sync-desc">Right now your data is saved locally in this browser. To sync automatically between your <strong>iPhone</strong> and <strong>laptop</strong> for free forever:</p>
+        <ol class="sync-steps">
+          <li>Create a free <strong>Firebase Firestore</strong> project (no card needed).</li>
+          <li>Paste your 6 config lines into <code>firebase-config.js</code>.</li>
+          <li>Upload this folder to <strong>Netlify Drop</strong> or <strong>GitHub Pages</strong>, then open it on iPhone Safari → <strong>Share → Add to Home Screen</strong>.</li>
+        </ol>
+        <p class="sync-footnote">Full step-by-step copy-paste instructions are saved in <code>SETUP_IPHONE.md</code>.</p>
+        <div class="modal-footer">
+          <div></div>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-primary" id="syncUnconfOkBtn">Got it</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Signed Out (Email / Password Auth) -->
+      <form id="syncAuthForm" autocomplete="on" hidden>
+        <h3 class="sync-heading" id="syncAuthHeading">Sign in to sync</h3>
+        <p class="sync-desc">Keep your blocks, ticks, notes &amp; heatmap synced in real time between your iPhone and laptop.</p>
+
+        <label class="field-group">
+          <span class="field-label">Email</span>
+          <input type="email" id="syncEmail" placeholder="you@example.com" autocomplete="email" required />
+        </label>
+        <label class="field-group">
+          <span class="field-label">Password</span>
+          <input type="password" id="syncPassword" placeholder="At least 6 characters" autocomplete="current-password" minlength="6" required />
+        </label>
+
+        <div class="form-error" id="syncError" hidden></div>
+        <div class="sync-success" id="syncSuccess" hidden></div>
+
+        <div class="sync-auth-links">
+          <button type="button" class="btn-link" id="syncModeToggleBtn">Need an account? Sign up</button>
+          <button type="button" class="btn-link btn-link-muted" id="syncResetBtn">Forgot password?</button>
+        </div>
+
+        <div class="modal-footer">
+          <div></div>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-ghost" id="syncCancelBtn">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="syncSubmitBtn">Sign in</button>
+          </div>
+        </div>
+      </form>
+
+      <!-- Signed In Status -->
+      <div id="syncSignedInPane" hidden>
+        <div class="sync-status-card">
+          <span class="sync-status-badge" id="syncStatusText">Synced</span>
+          <div class="sync-user-email" id="syncUserEmail"></div>
+          <p class="sync-desc" style="margin:6px 0 0">Every block, tick, and note updates automatically on all signed-in devices.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger-ghost" id="syncSignOutBtn">Sign out</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-primary" id="syncDoneBtn">Done</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Tooltip for Heatmap & Charts -->
+  <div class="floating-tooltip" id="floatingTooltip" role="tooltip" hidden></div>
+
+  <!-- Subtle Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="firebase-config.js"></script>
+  <script src="sync.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
