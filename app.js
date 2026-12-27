@@ -1248,6 +1248,23 @@
       ${kpiHtml}
       ${bodyHtml}
     `;
+
+    // On mobile/narrow viewports, automatically scroll the Yearly Consistency Map
+    // so Today's square (or the selected date) is immediately visible instead of stuck on Jan!
+    if (range === 'year') {
+      requestAnimationFrame(() => {
+        const scroller = container.querySelector('.heatmap-scroll');
+        if (!scroller || scroller.scrollWidth <= scroller.clientWidth) return;
+        const focusCell = scroller.querySelector(`.heat-cell[data-heat-date="${dk}"]`)
+          || scroller.querySelector('.heat-cell.is-today');
+        if (focusCell) {
+          const sr = scroller.getBoundingClientRect();
+          const cr = focusCell.getBoundingClientRect();
+          const targetLeft = (cr.left - sr.left) + scroller.scrollLeft - scroller.clientWidth / 2 + cr.width / 2;
+          scroller.scrollLeft = Math.max(0, targetLeft);
+        }
+      });
+    }
   }
 
   /* ---- Year Report: Enhanced LeetCode-style Heatmap + 12-Month Cards ---- */

@@ -24,8 +24,9 @@
     onStatusChange: () => {},
   };
 
+  // Track pending debounced writes so stale snapshots never revert a just-ticked task
   const pendingTimers = new Map();
-  let suppressNextSnapshot = false;
+  const pendingPayloads = new Map();
 
   const DIRTY_DAYS_KEY = 'cadence_dirty_days';
   const LAST_EMAIL_KEY = 'cadence_last_email';
@@ -196,6 +197,12 @@
     unsubSnapshot = fs.onSnapshot(
       daysRef,
       async (snapshot) => {
+        // Ignore our own echoing local writes OR snapshots arriving while we have unsent local ticks!
+        // This guarantees a just-ticked block never reverts before it finishes syncing.
+        if (!firstSnapshot && ((snapshot.metadata && snapshot.metadata.hasPendingWrites) || pendingPayloads.size > 0)) {
+          return;
+        }
+
         if (firstSnapshot) {
           firstSnapshot = false;
           const st = callbacks.getState();
@@ -215,12 +222,6 @@
           }
         }
 
-        if (suppressNextSnapshot) {
-          suppressNextSnapshot = false;
-          setStatus(navigator.onLine ? 'synced' : 'offline');
-          return;
-        }
-
         // Ignore empty snapshot if user is still previewing local sample data
         if (snapshot.empty && callbacks.getState().hasSample) {
           setStatus(navigator.onLine ? 'synced' : 'offline');
@@ -229,9 +230,19 @@
 
         const blocks = [];
         const notes = {};
+        const dirtyNow = getDirtyDays();
+        const localSt = callbacks.getState();
         snapshot.forEach((docSnap) => {
           const data = docSnap.data();
           const dk = docSnap.id;
+          // Preserve any day that still has unsynced local ticks/edits
+          if (dirtyNow.has(dk)) {
+            for (const b of (localSt.blocks || [])) {
+              if (b.date === dk) blocks.push(b);
+            }
+            if (localSt.notes && localSt.notes[dk]) notes[dk] = localSt.notes[dk];
+            return;
+          }
           if (Array.isArray(data.blocks)) {
             for (const b of data.blocks) {
               blocks.push({ ...b, date: dk });
@@ -241,6 +252,15 @@
             notes[dk] = data.note;
           }
         });
+        // Also preserve any brand-new dirty local day not yet in Firestore
+        for (const dk of dirtyNow) {
+          if (!snapshot.docs.some((d) => d.id === dk)) {
+            for (const b of (localSt.blocks || [])) {
+              if (b.date === dk) blocks.push(b);
+            }
+            if (localSt.notes && localSt.notes[dk]) notes[dk] = localSt.notes[dk];
+          }
+        }
 
         callbacks.onRemoteData({ blocks, notes });
         setStatus(navigator.onLine ? 'synced' : 'offline');
@@ -261,13 +281,17 @@
     }
     if (!currentUser || !db || !fs) return;
     if (pendingTimers.has(dateKey)) clearTimeout(pendingTimers.get(dateKey));
+    pendingPayloads.set(dateKey, { blocksForDay, noteText });
 
     setStatus(navigator.onLine ? 'syncing' : 'offline');
     const timer = setTimeout(async () => {
       pendingTimers.delete(dateKey);
+      const pending = pendingPayloads.get(dateKey);
+      pendingPayloads.delete(dateKey);
+      if (!pending) return;
       try {
         const ref = fs.doc(db, 'users', currentUser.uid, 'days', dateKey);
-        const cleanBlocks = (blocksForDay || []).map((b) => ({
+        const cleanBlocks = (pending.blocksForDay || []).map((b) => ({
           id: b.id,
           date: dateKey,
           title: b.title,
@@ -277,9 +301,8 @@
           completed: Boolean(b.completed),
           note: b.note || '',
         }));
-        const cleanNote = (noteText || '').trim();
+        const cleanNote = (pending.noteText || '').trim();
 
-        suppressNextSnapshot = true;
         if (cleanBlocks.length === 0 && !cleanNote) {
           await fs.deleteDoc(ref);
         } else {
@@ -290,13 +313,12 @@
           });
         }
         clearDayDirty(dateKey);
-        setStatus(navigator.onLine ? 'synced' : 'offline');
+        if (pendingPayloads.size === 0) setStatus(navigator.onLine ? 'synced' : 'offline');
       } catch (err) {
-        suppressNextSnapshot = false;
         console.warn('Failed to save day:', err);
         setStatus(navigator.onLine ? 'error' : 'offline', err.message || 'Save failed');
       }
-    }, 260);
+    }, 220);
 
     pendingTimers.set(dateKey, timer);
   }
