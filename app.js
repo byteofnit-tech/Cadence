@@ -468,27 +468,17 @@
     return { current, best, totalActiveDays: activeSet.size };
   }
 
-  function heatLevelForDay(st, metric) {
+  const HEAT_TICK_SVG = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="2.8 8.5 6.3 12 13.2 4.2"/></svg>`;
+
+  function heatLevelForDay(st) {
     if (st.total === 0) return 'lvl-0';
-    if (st.completed === 0) return 'lvl-missed';
-    if (metric === 'hours') {
-      const h = st.completedMin / 60;
-      if (h < 1.5) return 'lvl-1';
-      if (h < 3.5) return 'lvl-2';
-      if (h < 5.5) return 'lvl-3';
-      return 'lvl-4';
-    }
-    if (metric === 'blocks') {
-      if (st.completed <= 1) return 'lvl-1';
-      if (st.completed <= 2) return 'lvl-2';
-      if (st.completed <= 4) return 'lvl-3';
-      return 'lvl-4';
-    }
-    // default: rate %
-    if (st.pct < 35) return 'lvl-1';
-    if (st.pct < 65) return 'lvl-2';
-    if (st.pct < 90) return 'lvl-3';
-    return 'lvl-4';
+    if (st.pct >= 95) return 'lvl-elite';   // 95%–100%: dark red tick
+    if (st.pct >= 80) return 'lvl-pass';    // 80%–94%: very light green tick
+    return 'lvl-missed';                    // <80%: no tick
+  }
+
+  function heatTickInner(lvl) {
+    return (lvl === 'lvl-pass' || lvl === 'lvl-elite') ? HEAT_TICK_SVG : '';
   }
 
   /* ==================== OVERLAP COLUMN LAYOUT ==================== */
@@ -748,9 +738,9 @@
     for (let i = 0; i < 70; i++) {
       const mk = addDays(startMini, i);
       const ms = dayStats(mk);
-      const lvl = heatLevelForDay(ms, ui.heatMetric);
+      const lvl = heatLevelForDay(ms);
       const future = mk > todayKey();
-      miniCells.push(`<div class="mini-heat-cell ${lvl}" data-heat-date="${mk}" style="${future ? 'opacity:0.28' : ''}"></div>`);
+      miniCells.push(`<div class="mini-heat-cell ${lvl}" data-heat-date="${mk}" style="${future ? 'opacity:0.28' : ''}">${heatTickInner(lvl)}</div>`);
     }
 
     container.innerHTML = `
@@ -1284,6 +1274,8 @@
     const monthPositions = new Array(12).fill(-1);
     let weekCol = 0;
     let rowIdx = 0;
+    let qualifiedDays = 0;
+    let eliteDays = 0;
 
     for (let cur = new Date(gridStart); cur <= gridEnd; cur.setDate(cur.getDate() + 1)) {
       const key = toDateKey(cur);
@@ -1296,10 +1288,12 @@
         cells.push(`<div class="heat-cell outside"></div>`);
       } else {
         const st = dayStats(key);
-        const lvl = heatLevelForDay(st, ui.heatMetric);
+        const lvl = heatLevelForDay(st);
+        if (lvl === 'lvl-pass') qualifiedDays++;
+        if (lvl === 'lvl-elite') { qualifiedDays++; eliteDays++; }
         const isFuture = key > tKey;
         const isT = key === tKey;
-        cells.push(`<div class="heat-cell ${lvl} ${isFuture ? 'is-future' : ''} ${isT ? 'is-today' : ''}" data-heat-date="${key}"></div>`);
+        cells.push(`<div class="heat-cell ${lvl} ${isFuture ? 'is-future' : ''} ${isT ? 'is-today' : ''}" data-heat-date="${key}">${heatTickInner(lvl)}</div>`);
       }
 
       rowIdx++;
@@ -1346,12 +1340,7 @@
         <div class="heatmap-header">
           <div class="heatmap-title-group">
             <h2>Yearly Consistency Map</h2>
-            <p>${agg.activeDays} active days in ${year} · Click any square to open that day's planner</p>
-          </div>
-          <div class="metric-toggle" role="group" aria-label="Heatmap intensity metric">
-            <button type="button" class="metric-btn ${ui.heatMetric === 'rate' ? 'active' : ''}" data-metric="rate">Rate %</button>
-            <button type="button" class="metric-btn ${ui.heatMetric === 'hours' ? 'active' : ''}" data-metric="hours">Hours</button>
-            <button type="button" class="metric-btn ${ui.heatMetric === 'blocks' ? 'active' : ''}" data-metric="blocks">Blocks</button>
+            <p>${qualifiedDays} ticked days in ${year} (≥80%) · ${eliteDays} dark red days (95–100%) · Click any square to open</p>
           </div>
         </div>
 
@@ -1368,18 +1357,11 @@
         </div>
 
         <div class="heatmap-footer">
-          <span>Amber outline marks a planned day with 0% ticked — distinct from rest days.</span>
+          <span>Tick appears only at 80%+ completion. 95–100% turns dark red.</span>
           <div class="heatmap-legend">
-            <span class="legend-group"><span class="legend-swatch lvl-missed"></span><span>0% planned</span></span>
-            <span class="legend-group">
-              <span>Less</span>
-              <span class="legend-swatch lvl-0"></span>
-              <span class="legend-swatch lvl-1"></span>
-              <span class="legend-swatch lvl-2"></span>
-              <span class="legend-swatch lvl-3"></span>
-              <span class="legend-swatch lvl-4"></span>
-              <span>More</span>
-            </span>
+            <span class="legend-group"><span class="legend-swatch lvl-0"></span><span>No tick (&lt;80%)</span></span>
+            <span class="legend-group"><span class="legend-swatch lvl-pass">${HEAT_TICK_SVG}</span><span>80–94%</span></span>
+            <span class="legend-group"><span class="legend-swatch lvl-elite">${HEAT_TICK_SVG}</span><span>95–100%</span></span>
           </div>
         </div>
       </div>
@@ -2335,11 +2317,18 @@
     const st = dayStats(dk);
     const d = parseDateKey(dk);
     const dateLabel = `${DOW_SHORT[mondayIndex(d)]}, ${MONTH_SHORT[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
-    const statusText = st.total === 0 ? 'Unplanned' : `${st.pct}% done`;
+    const statusText = st.total === 0
+      ? 'Unplanned'
+      : st.pct >= 95
+      ? `${st.pct}% · Elite tick`
+      : st.pct >= 80
+      ? `${st.pct}% · Ticked`
+      : `${st.pct}% · Need 80% for tick`;
+    const barColor = st.pct >= 95 ? '#dc2626' : st.pct >= 80 ? '#4ade80' : '#a1a1aa';
     tooltip.innerHTML = `
       <div class="tt-date">${dateLabel}</div>
       <div class="tt-main"><span>${statusText}</span><span>${st.completed}/${st.total} · ${formatHours(st.completedMin)}</span></div>
-      ${st.total ? `<div class="tt-bar"><div class="tt-bar-fill" style="width:${st.pct}%; ${st.completed === 0 ? 'background:#eab308;width:100%' : ''}"></div></div>` : ''}
+      ${st.total ? `<div class="tt-bar"><div class="tt-bar-fill" style="width:${st.pct}%; background:${barColor}"></div></div>` : ''}
       <div class="tt-foot">Click to open day</div>
     `;
     tooltip.hidden = false;

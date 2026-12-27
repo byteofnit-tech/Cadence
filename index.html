@@ -11,7 +11,7 @@
   <title>Cadence — Minimal Day Planner &amp; Progress Tracker</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2318181B'/%3E%3Crect x='7' y='8' width='18' height='4' rx='2' fill='%2352525B'/%3E%3Crect x='7' y='15' width='11' height='4' rx='2' fill='%2310B981'/%3E%3Crect x='7' y='22' width='14' height='4' rx='2' fill='%2352525B'/%3E%3Cpath d='M21 15.5l2 2 4-4' stroke='%2310B981' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2318181B'/%3E%3Crect x='6' y='7' width='20' height='19' rx='3.5' fill='%23FCFCFA'/%3E%3Cpath d='M6 10.5A3.5 3.5 0 0 1 9.5 7h13A3.5 3.5 0 0 1 26 10.5V13H6v-2.5Z' fill='%2310B981'/%3E%3Crect x='10.5' y='4.5' width='2.5' height='5' rx='1.25' fill='%23FCFCFA' stroke='%2318181B' stroke-width='0.9'/%3E%3Crect x='19' y='4.5' width='2.5' height='5' rx='1.25' fill='%23FCFCFA' stroke='%2318181B' stroke-width='0.9'/%3E%3Crect x='9' y='16' width='4.2' height='2.2' rx='1' fill='%2310B981'/%3E%3Crect x='15' y='16.2' width='8' height='1.8' rx='.9' fill='%23D4D4DA'/%3E%3Cpath d='M9.5 21.5l1.5 1.5 2.8-3.1' stroke='%2310B981' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Crect x='15' y='20.8' width='7.2' height='1.8' rx='.9' fill='%23D4D4DA'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
@@ -23,12 +23,16 @@
     <header class="topbar">
       <div class="topbar-inner">
         <button class="brand" id="brandBtn" type="button" title="Go to Today">
-          <svg class="brand-mark" viewBox="0 0 28 28" width="24" height="24" aria-hidden="true">
-            <rect width="28" height="28" rx="7" fill="currentColor" class="brand-bg" />
-            <rect x="6" y="7" width="16" height="3" rx="1.5" class="brand-bar-muted" />
-            <rect x="6" y="12.5" width="9.5" height="3" rx="1.5" class="brand-bar-accent" />
-            <path d="M18.2 14l1.6 1.6 3.2-3.4" class="brand-check" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-            <rect x="6" y="18" width="12.5" height="3" rx="1.5" class="brand-bar-muted" />
+          <svg class="brand-mark" viewBox="0 0 28 28" width="25" height="25" aria-hidden="true">
+            <rect width="28" height="28" rx="7" fill="#18181b" />
+            <rect x="5" y="6" width="18" height="17" rx="3.2" fill="#fcfcfa" />
+            <path d="M5 9.2A3.2 3.2 0 0 1 8.2 6h11.6A3.2 3.2 0 0 1 23 9.2v2.4H5V9.2Z" fill="#10b981" />
+            <rect x="9" y="3.8" width="2.2" height="4.4" rx="1.1" fill="#fcfcfa" stroke="#18181b" stroke-width="0.9" />
+            <rect x="16.8" y="3.8" width="2.2" height="4.4" rx="1.1" fill="#fcfcfa" stroke="#18181b" stroke-width="0.9" />
+            <rect x="7.8" y="14.2" width="3.6" height="2" rx="0.9" fill="#10b981" />
+            <rect x="12.8" y="14.4" width="7.2" height="1.6" rx="0.8" fill="#d4d4da" />
+            <path d="M8.1 19l1.3 1.3 2.5-2.7" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+            <rect x="12.8" y="18.3" width="6.5" height="1.6" rx="0.8" fill="#d4d4da" />
           </svg>
           <span class="brand-name">Cadence</span>
         </button>
