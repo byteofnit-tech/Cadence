@@ -1682,6 +1682,183 @@
     dateTomorrowBtn.classList.toggle('active', fieldDate.value === tmKey);
   }
 
+  let audioCtx = null;
+  let lastWheelTickAt = 0;
+  let lastWheelSlotEl = null;
+  let suppressWheelTickUntil = 0;
+  let soundEnabled = (() => {
+    try { return localStorage.getItem('cadence_sound') !== '0'; } catch { return true; }
+  })();
+
+  function unlockAudio() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    } catch {
+      return null;
+    }
+  }
+
+  // Zero-dependency iPhone-style picker/timer tick sounds via Web Audio API
+  function playSound(kind = 'wheel') {
+    if (!soundEnabled) return;
+    try {
+      const nowMs = performance.now();
+      if (kind === 'wheel') {
+        if (nowMs < suppressWheelTickUntil || nowMs - lastWheelTickAt < 38) return;
+        lastWheelTickAt = nowMs;
+      }
+      const ctx = unlockAudio();
+      if (!ctx || ctx.state !== 'running') return;
+      const t = ctx.currentTime;
+
+      if (kind === 'wheel') {
+        // Crisp short iPhone Clock/Timer drum click (woody filtered impulse)
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(1650 + Math.random() * 140, t);
+        osc.frequency.exponentialRampToValueAtTime(520, t + 0.014);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(0.075, t + 0.002);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.017);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.02);
+        if (navigator.vibrate) navigator.vibrate(4);
+      } else if (kind === 'step') {
+        // Slightly firmer tactile stepper click (− / + / duration pill)
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1320, t);
+        osc.frequency.exponentialRampToValueAtTime(620, t + 0.022);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(0.09, t + 0.002);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.026);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.03);
+        if (navigator.vibrate) navigator.vibrate(6);
+      } else if (kind === 'select') {
+        // Clean two-layer confirmation tap when picking Start or End time
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc1.type = 'sine';
+        osc2.type = 'triangle';
+        osc1.frequency.setValueAtTime(980, t);
+        osc1.frequency.exponentialRampToValueAtTime(1380, t + 0.025);
+        osc2.frequency.setValueAtTime(1960, t);
+        osc2.frequency.exponentialRampToValueAtTime(1480, t + 0.022);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(0.07, t + 0.003);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.048);
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(ctx.destination);
+        osc1.start(t);
+        osc2.start(t);
+        osc1.stop(t + 0.052);
+        osc2.stop(t + 0.052);
+        if (navigator.vibrate) navigator.vibrate(8);
+      } else if (kind === 'tick') {
+        // Soft bright pop when checking off a task
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(660, t);
+        osc.frequency.exponentialRampToValueAtTime(1040, t + 0.045);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(0.08, t + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.075);
+      } else if (kind === 'save') {
+        // Subtle calm double-note chime when adding/saving a block
+        [740, 1080].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const st = t + idx * 0.05;
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, st);
+          gain.gain.setValueAtTime(0.0001, st);
+          gain.gain.linearRampToValueAtTime(0.06, st + 0.004);
+          gain.gain.exponentialRampToValueAtTime(0.0001, st + 0.09);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(st);
+          osc.stop(st + 0.095);
+        });
+      }
+    } catch {}
+  }
+
+  function animateTimePop(el, cls = 'time-bump') {
+    if (!el) return;
+    el.classList.remove(cls);
+    // Force reflow so rapid taps replay the spring pop smoothly
+    void el.offsetWidth;
+    el.classList.add(cls);
+  }
+
+  function syncSoundMenuUI() {
+    const lbl = document.getElementById('menuSoundLabel');
+    if (lbl) lbl.textContent = `Sound effects: ${soundEnabled ? 'On' : 'Off'}`;
+  }
+
+  // Unlock Web Audio cleanly on first touch/click (required on iOS Safari)
+  document.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
+
+  // Smooth 60fps iPhone 3D cylinder wheel geometry + sound trigger
+  let wheelRaf = null;
+  function updateWheel3D(silent = false) {
+    const listRect = gcalTimeList.getBoundingClientRect();
+    if (!listRect.height) return;
+    const centerY = listRect.top + listRect.height / 2;
+    const halfH = listRect.height / 2;
+    const opts = gcalTimeList.querySelectorAll('.gcal-time-opt');
+    let closest = null;
+    let minDist = Infinity;
+
+    for (const el of opts) {
+      const r = el.getBoundingClientRect();
+      const elCenter = r.top + r.height / 2;
+      const dist = elCenter - centerY;
+      const absDist = Math.abs(dist);
+      if (absDist < minDist) {
+        minDist = absDist;
+        closest = el;
+      }
+      // Only transform visible rows inside the drum window for silky 60fps performance
+      if (absDist > halfH + 55) {
+        el.style.opacity = '0';
+        el.style.transform = '';
+      } else {
+        const norm = clamp(dist / halfH, -1.25, 1.25);
+        const angle = -norm * 52;
+        const scale = 1 - Math.abs(norm) * 0.16;
+        const opacity = clamp(1 - Math.abs(norm) * 0.72, 0.18, 1);
+        el.style.transform = `perspective(520px) rotateX(${angle.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+        el.style.opacity = opacity.toFixed(2);
+      }
+    }
+
+    if (closest && closest !== lastWheelSlotEl) {
+      if (lastWheelSlotEl) lastWheelSlotEl.classList.remove('is-wheel-focus');
+      closest.classList.add('is-wheel-focus');
+      lastWheelSlotEl = closest;
+      if (!silent) playSound('wheel');
+    }
+  }
+
   function renderInlineTimePopover() {
     if (!activeTimeTarget) {
       inlineTimePopover.hidden = true;
@@ -1755,7 +1932,9 @@
     endTimeBtn.setAttribute('aria-expanded', String(activeTimeTarget === 'end'));
     inlineTimePopover.hidden = false;
 
-    // Auto-scroll active item cleanly into view (center)
+    // Auto-scroll active item cleanly into the center glass lens without firing wheel ticks
+    suppressWheelTickUntil = performance.now() + 260;
+    lastWheelSlotEl = null;
     requestAnimationFrame(() => {
       const activeEl = gcalTimeList.querySelector('.gcal-time-opt.active');
       if (activeEl) {
@@ -1763,6 +1942,7 @@
       } else {
         gcalTimeList.scrollTop = 0;
       }
+      updateWheel3D(true);
     });
   }
 
@@ -1937,6 +2117,7 @@
     saveState();
     syncDay(date);
     if (prevDate && prevDate !== date) syncDay(prevDate);
+    playSound('save');
     closeModal();
     render(true);
   });
@@ -1945,6 +2126,7 @@
     const pill = e.target.closest('.cat-pill');
     if (!pill) return;
     ui.modalCategory = pill.dataset.cat;
+    playSound('step');
     renderCategoryPicker();
   });
 
@@ -1953,29 +2135,47 @@
       const start = timeInputToMinutes(fieldStart.value);
       const dur = Number(btn.dataset.dur);
       fieldEnd.value = minutesToTimeInput((start + dur) % DAY_MINUTES);
+      playSound('step');
       syncDurationUI();
+      animateTimePop(endTimeBtn, 'time-bump');
+      animateTimePop(durationReadout, 'dur-pop');
       if (activeTimeTarget) renderInlineTimePopover();
     });
   });
 
   dateTodayBtn.addEventListener('click', () => {
     fieldDate.value = todayKey();
+    playSound('step');
     syncDateQuickChips();
   });
   dateTomorrowBtn.addEventListener('click', () => {
     fieldDate.value = addDays(todayKey(), 1);
+    playSound('step');
     syncDateQuickChips();
   });
   fieldDate.addEventListener('change', syncDateQuickChips);
 
   startTimeBtn.addEventListener('click', () => {
     activeTimeTarget = activeTimeTarget === 'start' ? null : 'start';
+    playSound('step');
+    animateTimePop(startTimeBtn, 'time-bump');
     renderInlineTimePopover();
   });
   endTimeBtn.addEventListener('click', () => {
     activeTimeTarget = activeTimeTarget === 'end' ? null : 'end';
+    playSound('step');
+    animateTimePop(endTimeBtn, 'time-bump');
     renderInlineTimePopover();
   });
+
+  // Drive 60fps 3D drum curve + crisp iPhone wheel-tick sound on scroll
+  gcalTimeList.addEventListener('scroll', () => {
+    if (wheelRaf) return;
+    wheelRaf = requestAnimationFrame(() => {
+      wheelRaf = null;
+      updateWheel3D(false);
+    });
+  }, { passive: true });
 
   document.querySelectorAll('.step-btn[data-step-target]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1987,11 +2187,16 @@
         const nextStart = (curStart + delta + DAY_MINUTES) % DAY_MINUTES;
         fieldStart.value = minutesToTimeInput(nextStart);
         fieldEnd.value = minutesToTimeInput((nextStart + curDur) % DAY_MINUTES);
+        animateTimePop(startTimeBtn, 'time-bump');
+        animateTimePop(endTimeBtn, 'time-bump');
       } else {
         const curEnd = timeInputToMinutes(fieldEnd.value);
         fieldEnd.value = minutesToTimeInput((curEnd + delta + DAY_MINUTES) % DAY_MINUTES);
+        animateTimePop(endTimeBtn, 'time-bump');
       }
+      playSound('step');
       syncDurationUI();
+      animateTimePop(durationReadout, 'dur-pop');
       if (activeTimeTarget) renderInlineTimePopover();
     });
   });
@@ -2006,7 +2211,11 @@
       // Keep the same duration automatically — just like Google Calendar!
       fieldEnd.value = minutesToTimeInput((nextStart + oldDur) % DAY_MINUTES);
       activeTimeTarget = null;
+      playSound('select');
       syncDurationUI();
+      animateTimePop(startTimeBtn, 'time-bump');
+      animateTimePop(endTimeBtn, 'time-bump');
+      animateTimePop(durationReadout, 'dur-pop');
       renderInlineTimePopover();
       return;
     }
@@ -2017,7 +2226,10 @@
       const dur = Number(endOpt.dataset.pickDur);
       fieldEnd.value = minutesToTimeInput((startMins + dur) % DAY_MINUTES);
       activeTimeTarget = null;
+      playSound('select');
       syncDurationUI();
+      animateTimePop(endTimeBtn, 'time-bump');
+      animateTimePop(durationReadout, 'dur-pop');
       renderInlineTimePopover();
     }
   });
@@ -2253,6 +2465,7 @@
       const b = state.blocks.find(x => x.id === tickBtn.dataset.tickId);
       if (b) {
         b.completed = !b.completed;
+        if (b.completed) playSound('tick');
         saveState();
         syncDay(b.date);
         render(true);
@@ -2397,6 +2610,18 @@
     document.getElementById('dropdownMenu').hidden = true;
     copyYesterdayToCurrent();
   });
+
+  const menuSoundBtn = document.getElementById('menuSoundToggle');
+  if (menuSoundBtn) {
+    syncSoundMenuUI();
+    menuSoundBtn.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      try { localStorage.setItem('cadence_sound', soundEnabled ? '1' : '0'); } catch {}
+      syncSoundMenuUI();
+      if (soundEnabled) playSound('step');
+      showToast(soundEnabled ? 'Sound effects on' : 'Sound effects muted');
+    });
+  }
 
   document.getElementById('menuExport').addEventListener('click', () => {
     document.getElementById('dropdownMenu').hidden = true;
